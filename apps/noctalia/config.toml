@@ -1,12 +1,23 @@
-# Noctalia v5 — comportements d'inactivité (idle).
+# Noctalia v5 — inactivité (idle) + Night Light (filtre lumière bleue).
 #
 # Noctalia v5 lit tous les ~/.config/noctalia/*.toml puis, par-dessus,
 # ~/.local/state/noctalia/settings.toml. Sans section [idle], les comportements
 # intégrés (lock, screen-off, lock-and-suspend) sont bien chargés mais avec
 # enabled = false : ni extinction d'écran ni verrouillage automatique.
 #
+# Night Light utilise wlr-gamma-control (Hyprland, Sway, niri, …) et suit
+# l'horaire lever/coucher de [location]. Fade d'1h centré sur l'événement.
+#
 # Le JSON v4 (~/.config/noctalia/settings.json) n'est plus lu par v5.
-# Référence : https://docs.noctalia.dev/v5/services/idle
+# Références :
+# https://docs.noctalia.dev/noctalia/services/idle
+# https://docs.noctalia.dev/noctalia/services/night-light/
+
+[nightlight]
+enabled = true
+force = false
+temperature_day = 6500
+temperature_night = 4000
 
 [idle]
 behavior_order = [ "lock", "screen-off", "lock-and-suspend" ]
