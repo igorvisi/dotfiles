@@ -212,7 +212,8 @@ spawn-at-startup "gnome-keyring-daemon" "--start" "--components=secrets,pkcs11,s
 spawn-at-startup "sh" "-c" "dbus-update-activation-environment --all"
 spawn-at-startup "/usr/lib/gnome-online-accounts/goa-daemon" "--replace"
 spawn-sh-at-startup "/usr/lib/polkit-gnome/polkit-gnome-authentication-agent-1"
-spawn-at-startup "systemctl" "--user" "start" "voxtype.service"
+// Voxtype disabled in favor of Hex (see the Ctrl+Alt+Space bind below).
+// spawn-at-startup "systemctl" "--user" "start" "voxtype.service"
 spawn-sh-at-startup "$HOME/dotfiles/script/wayvibes-multi.sh"
 
 hotkey-overlay {
@@ -647,8 +648,16 @@ binds {
 
 // --- CONFIGURATION HANDY PUSH-TO-TALK ---
 
-    // Press once to start recording, then once more to transcribe.
-    Ctrl+Alt+Space { spawn "voxtype" "record" "toggle"; }
+    // Voxtype disabled; see the startup note above.
+    // Ctrl+Alt+Space { spawn "voxtype" "record" "toggle"; }
+
+    // Hex dictation. niri owns the key: the GlobalShortcuts portal has no
+    // working backend here (GNOME's waits for gnome-shell), so Hex's own
+    // listener cannot bind. repeat=false keeps key-repeat from toggling twice.
+    Alt+Space repeat=false hotkey-overlay-title="Dictée Hex (démarrer/arrêter)" { spawn "hex" "dictation" "toggle"; }
+
+    // Alternative Hex shortcut; niri captures Ctrl+Space globally (apps won't see it).
+    Ctrl+Space repeat=false hotkey-overlay-title="Dictée Hex (démarrer/arrêter)" { spawn "hex" "dictation" "toggle"; }
 
 }
 
