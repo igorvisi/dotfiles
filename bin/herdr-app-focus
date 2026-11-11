@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+if windows=$(niri msg -j windows 2>/dev/null); then
+    window_id=$(jq -r '.[] | select(.app_id == "herdr-app") | .id' <<<"$windows" | head -n 1)
+    if [[ -n "$window_id" ]]; then
+        exec niri msg action focus-window --id "$window_id"
+    fi
+fi
+
+if clients=$(hyprctl -j clients 2>/dev/null); then
+    if jq -e 'any(.[]; .class == "herdr-app")' <<<"$clients" >/dev/null; then
+        exec hyprctl dispatch focuswindow 'class:^(herdr-app)$'
+    fi
+fi
+
+exec "$HOME/.local/bin/herdr-app"

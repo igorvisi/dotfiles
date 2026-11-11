@@ -383,7 +383,7 @@ window-rule {
 binds {
     // Suggested binds for running programs: terminal, app launcher, screen locker.
     Mod+T hotkey-overlay-title="Open a Terminal:" { spawn "kitty"; }
-    Mod+Return hotkey-overlay-title="Open Herdr:" { spawn-sh "kitty $HOME/.local/bin/herdr"; }
+    Mod+Return hotkey-overlay-title="Open Herdr app:" { spawn-sh "$HOME/Bin/herdr-app-focus"; }
     Mod+E hotkey-overlay-title="Open the File Explorer:" { spawn "nautilus"; }
     Super+Space hotkey-overlay-title="Run an Application: walker" { spawn "walker"; }
     Super+L hotkey-overlay-title="Lock the Screen: noctalia" { spawn "noctalia" "msg" "session" "lock"; }

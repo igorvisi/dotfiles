@@ -16,11 +16,19 @@
 # channel count before launching any WayVibes instance.
 
 SOUNDPACK="$HOME/.wayvibes/soundpacks/cherrymx-black-pbt"
+# Pinned build: commit ff2042eef16c94bda6b14d6f87dc9287ab75bcf3 (r104.ff2042e).
+# Do not replace with the AUR /usr/bin/wayvibes; this binary is intentionally frozen.
+WAYVIBES_BIN="$HOME/.local/bin/wayvibes-pinned"
 AUDIO_TIMEOUT=50
 DEVICE_TIMEOUT=30
 DEVICE_POLL_INTERVAL=1
 LOCKFILE="/tmp/wayvibes-multi.lock"
 wayvibes_pids=""
+
+[ -x "$WAYVIBES_BIN" ] || {
+    echo "wayvibes-multi: $WAYVIBES_BIN is missing or not executable" >&2
+    exit 1
+}
 
 # Single-instance guard: niri's spawn-sh-at-startup orphans the previous
 # manager to systemd --user on niri restart, so two managers can run
@@ -53,6 +61,7 @@ done
 
 # On détient le verrou: purger les wayvibes orphelins laissés par l'ancien manager
 pkill -x wayvibes 2>/dev/null || true
+pkill -x wayvibes-pinned 2>/dev/null || true
 
 wait_audio() {
     attempts=0
@@ -139,7 +148,7 @@ start_wayvibes() {
         [ -n "$name" ] && is_keyboard "$name" || continue
 
         wait_device "$kbd" || continue
-        wayvibes --device-name "$name" "$SOUNDPACK" -v 0.5 &
+        "$WAYVIBES_BIN" --device-name "$name" "$SOUNDPACK" -v 0.5 &
         wayvibes_pids="$wayvibes_pids $!"
     done
 }

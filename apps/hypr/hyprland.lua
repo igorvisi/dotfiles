@@ -231,7 +231,7 @@ hl.bind("XF86AudioPrev", hl.dsp.exec_cmd("playerctl previous"), { locked = true 
 
 hl.bind("CTRL + ALT + SPACE", hl.dsp.exec_cmd("handy --toggle-transcription"))
 
-hl.bind("SUPER + Return", hl.dsp.exec_cmd(terminal .. " $HOME/.local/bin/herdr"))
+hl.bind("SUPER + Return", hl.dsp.exec_cmd("$HOME/Bin/herdr-app-focus"))
 hl.bind("SUPER + E", hl.dsp.exec_cmd("nautilus"))
 hl.bind("SUPER + Space", hl.dsp.exec_cmd("walker"))
 hl.bind("SUPER + V", hl.dsp.exec_cmd("walker -m clipboard"))
