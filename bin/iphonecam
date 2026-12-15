@@ -1,0 +1,225 @@
+#!/usr/bin/env bash
+# iphonecam — start/stop DroidCam from the iPhone as a webcam.
+#
+# Usage:
+#   iphonecam            toggle: start, or stop if already running
+#   iphonecam start [IP] start; USB if the iPhone is plugged in, else Wi-Fi
+#   iphonecam usb        start over USB only (usbmuxd)
+#   iphonecam wifi [IP]  start over Wi-Fi only
+#   iphonecam stop       stop the stream
+#   iphonecam status     show state
+#   iphonecam find       only discover and print the iPhone IP (Wi-Fi)
+#
+# Wi-Fi discovery order: argument, $IPHONECAM_IP, last working IP, iPhone
+# hotspot gateway, then a scan of port 4747 on the local /24 of the interface
+# carrying the default route (VPN/overlay interfaces are ignored).
+set -euo pipefail
+
+PORT="${IPHONECAM_PORT:-4747}"
+LOG="${XDG_RUNTIME_DIR:-/tmp}/iphonecam.log"
+CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/iphonecam"
+CACHE_FILE="$CACHE_DIR/last_ip"
+DISCOVERY_ROUNDS=6   # ~2 s per round when nothing answers
+# USB: droidcam-cli's built-in "ios" mode never connects here, so iproxy
+# forwards a local port to the app's port through usbmuxd instead.
+USB_LOCAL_PORT="${IPHONECAM_USB_PORT:-14747}"
+IPROXY_PID_FILE="${XDG_RUNTIME_DIR:-/tmp}/iphonecam-iproxy.pid"
+IPROXY_LOG="${XDG_RUNTIME_DIR:-/tmp}/iphonecam-iproxy.log"
+
+notify() {
+  echo "$1"
+  command -v notify-send >/dev/null && notify-send -a iPhoneCam "iPhoneCam" "$1" || true
+}
+
+port_open() { timeout "${2:-1}" bash -c "</dev/tcp/$1/$PORT" 2>/dev/null; }
+
+# Prints quick candidates (one per line), most likely first.
+quick_candidates() {
+  [[ -n "${IPHONECAM_IP:-}" ]] && echo "$IPHONECAM_IP"
+  [[ -s "$CACHE_FILE" ]] && cat "$CACHE_FILE"
+  ip -4 route show default 2>/dev/null | awk '/via 172\.20\.10\./ {print $3}'
+}
+
+# Prints the /24 prefixes (e.g. 192.168.1) of interfaces with a default route.
+local_prefixes() {
+  local dev
+  for dev in $(ip -4 route show default 2>/dev/null | awk '{for(i=1;i<NF;i++) if($i=="dev") print $(i+1)}' | sort -u); do
+    ip -4 -o addr show dev "$dev" | awk '{split($4,a,"/"); split(a[1],o,"."); print o[1]"."o[2]"."o[3]}'
+  done | sort -u
+}
+
+# Scans every host of the local /24 networks in parallel; prints responders.
+scan_local() {
+  local prefix i self
+  self="$(ip -4 -o addr show | awk '{split($4,a,"/"); print a[1]}')"
+  for prefix in $(local_prefixes); do
+    for i in $(seq 1 254); do
+      grep -qx "$prefix.$i" <<<"$self" && continue
+      ( port_open "$prefix.$i" 1 && echo "$prefix.$i" ) &
+    done
+  done
+  wait
+}
+
+# Prints the iPhone IP or returns 1.
+discover() {
+  local round ip found
+  for round in $(seq 1 "$DISCOVERY_ROUNDS"); do
+    while read -r ip; do
+      [[ -n "$ip" ]] && port_open "$ip" 1 && { echo "$ip"; return 0; }
+    done < <(quick_candidates | awk '!seen[$0]++')
+
+    [[ $round -eq 1 ]] && echo "Recherche de l'iPhone sur le réseau local..." >&2
+    found="$(scan_local | sort -t. -k4,4n)"
+    if [[ -n "$found" ]]; then
+      if [[ "$(wc -l <<<"$found")" -gt 1 ]]; then
+        echo "Plusieurs appareils DroidCam trouvés : $(tr '\n' ' ' <<<"$found")— utilisation du premier." >&2
+      fi
+      head -1 <<<"$found"
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
+
+remember() { mkdir -p "$CACHE_DIR"; echo "$1" >"$CACHE_FILE"; }
+
+loopback_device() {
+  local d
+  for d in /sys/class/video4linux/*; do
+    [[ "$(cat "$d/name" 2>/dev/null)" == "DroidCam" ]] && { echo "/dev/$(basename "$d")"; return 0; }
+  done
+  return 1
+}
+
+is_running() { pgrep -x droidcam-cli >/dev/null; }
+
+usb_plugged() { grep -qsx 05ac /sys/bus/usb/devices/*/idVendor; }
+
+# Waits until usbmuxd lists the iPhone; returns 1 on timeout.
+usb_ready() {
+  local i
+  for i in $(seq 1 10); do
+    [[ -n "$(idevice_id -l 2>/dev/null)" ]] && return 0
+    [[ $i -eq 1 ]] && echo "En attente de l'iPhone en USB (acceptez « Faire confiance » si demandé)..." >&2
+    sleep 1
+  done
+  return 1
+}
+
+stop_iproxy() {
+  if [[ -s "$IPROXY_PID_FILE" ]]; then
+    kill "$(cat "$IPROXY_PID_FILE")" 2>/dev/null || true
+    rm -f "$IPROXY_PID_FILE"
+  fi
+}
+
+# Starts the USB port forward; returns 1 if the local port does not open.
+start_iproxy() {
+  local i
+  stop_iproxy
+  nohup iproxy "$USB_LOCAL_PORT:$PORT" >"$IPROXY_LOG" 2>&1 &
+  echo $! >"$IPROXY_PID_FILE"
+  disown
+  for i in 1 2 3 4 5; do
+    timeout 1 bash -c "</dev/tcp/127.0.0.1/$USB_LOCAL_PORT" 2>/dev/null && return 0
+    sleep 1
+  done
+  stop_iproxy
+  return 1
+}
+
+# Launches droidcam-cli on host:port and checks it stays up.
+launch() {
+  local dev="$1" label="$2" host="$3" port="$4"
+  nohup droidcam-cli -v "$host" "$port" >"$LOG" 2>&1 &
+  disown
+  sleep 3
+  if is_running; then
+    notify "Caméra iPhone active sur $dev ($label)."
+  else
+    notify "Échec du démarrage ($label) : $(tail -1 "$LOG" 2>/dev/null). Ouvrez l'app DroidCam au premier plan."
+    return 1
+  fi
+}
+
+start_usb() {
+  local dev="$1"
+  if ! usb_plugged; then notify "Aucun iPhone branché en USB."; return 1; fi
+  if ! usb_ready; then
+    notify "iPhone branché mais non reconnu : déverrouillez-le et acceptez « Faire confiance à cet ordinateur »."
+    return 1
+  fi
+  if ! start_iproxy; then
+    notify "Redirection USB impossible (iproxy), voir $IPROXY_LOG"
+    return 1
+  fi
+  launch "$dev" "USB" 127.0.0.1 "$USB_LOCAL_PORT" || { stop_iproxy; return 1; }
+}
+
+start_wifi() {
+  local dev="$1" ip="${2:-}" attempt
+  if [[ -n "$ip" ]]; then
+    # The iOS app can take a few seconds to listen again after a disconnect.
+    for attempt in $(seq 1 "$DISCOVERY_ROUNDS"); do
+      port_open "$ip" 2 && break
+      [[ $attempt -eq "$DISCOVERY_ROUNDS" ]] && {
+        notify "iPhone injoignable ($ip:$PORT). Ouvrez l'app DroidCam au premier plan."; return 1; }
+      sleep 2
+    done
+  elif ! ip="$(discover)"; then
+    notify "iPhone introuvable. Ouvrez l'app DroidCam (écran déverrouillé, même Wi-Fi), branchez-le en USB, ou : iphonecam wifi <IP affichée dans l'app>"
+    return 1
+  fi
+  launch "$dev" "Wi-Fi $ip" "$ip" "$PORT" && remember "$ip"
+}
+
+# mode: auto | usb | wifi
+start() {
+  local mode="$1" ip="${2:-}" dev
+  if is_running; then notify "Déjà en cours."; return 0; fi
+  if ! dev="$(loopback_device)"; then
+    notify "Webcam virtuelle absente. Lancez : sudo modprobe v4l2loopback exclusive_caps=1 card_label=DroidCam"
+    exit 1
+  fi
+  case "$mode" in
+    usb)  start_usb "$dev" ;;
+    wifi) start_wifi "$dev" "$ip" ;;
+    auto)
+      if [[ -z "$ip" ]] && usb_plugged; then
+        start_usb "$dev" || { echo "Repli sur le Wi-Fi..." >&2; start_wifi "$dev"; }
+      else
+        start_wifi "$dev" "$ip"
+      fi ;;
+  esac
+}
+
+stop() {
+  if is_running; then pkill -x droidcam-cli; notify "Caméra iPhone arrêtée."
+  else notify "Pas en cours."; fi
+  stop_iproxy
+}
+
+status() {
+  local dev target
+  dev="$(loopback_device || echo absente)"
+  target="$(pgrep -ax droidcam-cli | awk '{print $(NF-1)}' || true)"
+  [[ "$target" == "127.0.0.1" ]] && target="USB"
+  if is_running; then echo "Actif — iPhone $target — périphérique $dev — log $LOG"
+  else
+    echo "Inactif — périphérique $dev — USB : $(usb_plugged && echo branché || echo non branché) — dernière IP Wi-Fi : $(cat "$CACHE_FILE" 2>/dev/null || echo aucune)"
+  fi
+}
+
+case "${1:-toggle}" in
+  toggle) if is_running; then stop; else start auto; fi ;;
+  start)  start auto "${2:-}" ;;
+  usb)    start usb ;;
+  wifi)   start wifi "${2:-}" ;;
+  stop)   stop ;;
+  status) status ;;
+  find)   discover ;;
+  -h|--help) sed -n '2,15p' "$0" ;;
+  *) echo "Usage: iphonecam [start [IP]|usb|wifi [IP]|stop|status|find]" >&2; exit 2 ;;
+esac
