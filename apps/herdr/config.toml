@@ -5,7 +5,7 @@ onboarding = false
 name = "one-dark"
 [theme.custom]
 panel_bg = "#282c34"
-accent = "#98c379"
+accent = "#61afef"
 
 # Keybindings (prefix ² - top-left AZERTY)
 [keys]
