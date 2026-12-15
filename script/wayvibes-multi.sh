@@ -3,9 +3,10 @@
 # Detects from /dev/input/by-id/*-event-kbd and /dev/input/by-path/*-event-kbd,
 # plus *-event-mouse entries (some wireless combos like the Logitech K400 Plus
 # are reported by the kernel as mouse interfaces even though they carry a
-# keyboard), deduplicates by resolved event path, skips touchpads and mice,
-# waits for each device, then launches one WayVibes per keyboard. The device
-# list is monitored so hot-plugging a keyboard restarts the managed instances.
+# keyboard), deduplicates by resolved event path and by device name, skips
+# touchpads and mice, waits for each device, then launches one WayVibes per
+# unique keyboard name (WayVibes selects by exact name). The device list is
+# monitored so hot-plugging a keyboard restarts the managed instances.
 #
 # WayVibes aborts in pa_channel_map_init_extend (libpulse) when its pulse
 # backend queries the default sink before one is enumerated: WirePlumber has
@@ -33,15 +34,21 @@ wayvibes_pids=""
 # Single-instance guard: niri's spawn-sh-at-startup orphans the previous
 # manager to systemd --user on niri restart, so two managers can run
 # concurrently and each launch a wayvibes for the same keyboard -> double
-# sound discordante.
-# Migration: old managers (pre-lock) n'ont pas de flock; le nouveau doit
-# les tuer avant de prendre le verrou. Après migration, flock seul suffit.
-# On ne tue que les PIDs plus anciens (_pid < $$) pour éviter que deux
-# nouveaux lancés simultanément ne s'entretuent (race both-die).
+# discordant sound.
+# Migration: old managers (pre-lock) have no flock; the new one must kill
+# them before taking the lock. After migration, flock alone is enough.
+# Only kill older PIDs (_pid < $$) so two newly started managers do not kill
+# each other (race both-die).
+# pgrep -f also matches shells or editors that merely mention the path:
+# verify that argv[1] really is this script before killing.
+_self=$(readlink -f "$0" 2>/dev/null)
 for _pid in $(pgrep -f "wayvibes-multi\.sh" 2>/dev/null); do
-    if [ "$_pid" != "$$" ] && [ "$_pid" -lt "$$" ] 2>/dev/null; then
-        kill "$_pid" 2>/dev/null || true
-    fi
+    [ "$_pid" != "$$" ] || continue
+    [ "$_pid" -lt "$$" ] 2>/dev/null || continue
+    _arg=$(tr '\0' '\n' <"/proc/$_pid/cmdline" 2>/dev/null | sed -n '2p')
+    [ -n "$_arg" ] || continue
+    [ "$(readlink -f "$_arg" 2>/dev/null)" = "$_self" ] || continue
+    kill "$_pid" 2>/dev/null || true
 done
 sleep 0.5
 
@@ -107,12 +114,18 @@ is_keyboard() {
 }
 
 keyboard_devices() {
+    seen_names=""
     for kbd in /dev/input/by-id/*-event-kbd /dev/input/by-id/*-event-mouse \
         /dev/input/by-path/*-event-kbd /dev/input/by-path/*-event-mouse; do
         [ -e "$kbd" ] || continue
         real=$(readlink -f "$kbd")
         name=$(device_name "$kbd")
-        [ -n "$name" ] && is_keyboard "$name" && printf '%s\n' "$real"
+        [ -n "$name" ] && is_keyboard "$name" || continue
+        # WayVibes selects by exact name (first match), so a second device
+        # sharing the same name can only duplicate the first one's sound.
+        case " $seen_names " in *" $name "*) continue ;; esac
+        seen_names="$seen_names $name"
+        printf '%s\n' "$real"
     done | sort -u
 }
 
@@ -135,6 +148,7 @@ wayvibes_running() {
 
 start_wayvibes() {
     seen=""
+    seen_names=""
 
     for kbd in /dev/input/by-id/*-event-kbd /dev/input/by-id/*-event-mouse \
         /dev/input/by-path/*-event-kbd /dev/input/by-path/*-event-mouse; do
@@ -146,6 +160,11 @@ start_wayvibes() {
 
         name=$(device_name "$kbd")
         [ -n "$name" ] && is_keyboard "$name" || continue
+
+        # One instance per unique name: --device-name cannot distinguish two
+        # devices that expose the same name (e.g. two "Logitech USB Receiver").
+        case " $seen_names " in *" $name "*) continue ;; esac
+        seen_names="$seen_names $name"
 
         wait_device "$kbd" || continue
         "$WAYVIBES_BIN" --device-name "$name" "$SOUNDPACK" -v 0.5 &
