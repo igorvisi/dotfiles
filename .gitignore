@@ -7,4 +7,7 @@ apps/walker/*.bak
 # Tool caches
 .ruff_cache/
 
+# Runtime state
+apps/htop/htop_history
+
 .DS_Store
