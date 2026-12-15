@@ -32,3 +32,5 @@ Thumbs.db
 
 # wsl
 .Identifier
+
+**/.claude/settings.local.json
