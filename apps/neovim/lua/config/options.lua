@@ -25,3 +25,10 @@ opt.guicursor = "n-v-c-sm:block,i-ci-ve:ver25,r-cr:hor20,o:block"
 
 -- Zed: "current_line_highlight": "all"
 opt.cursorline = true
+
+-- Spell check (LazyVim enables it on markdown/text/gitcommit buffers).
+-- Default LazyVim value is { "en" }, which underlines every French word.
+-- fr.utf-8.spl / fr.utf-8.sug live in ~/.local/share/nvim/site/spell/.
+opt.spelllang = { "en", "fr" }
+-- Do not flag CamelCase words (identifiers pasted in prose).
+opt.spelloptions:append("camel")
