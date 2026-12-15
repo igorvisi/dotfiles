@@ -90,6 +90,11 @@ export PATH="$HOME/.opencode/bin:$PATH"
 export BUN_INSTALL="$HOME/.bun"
 export PATH="$BUN_INSTALL/bin:$PATH"
 
+# Laravel
+if [ -f "$HOME/.config/laravel-cli/env.sh" ]; then
+    . "$HOME/.config/laravel-cli/env.sh"
+fi
+
 # Local PATH
 export PATH="$PATH:$HOME/.local/bin"
 
