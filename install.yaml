@@ -32,5 +32,7 @@
     ~/.config/herdr/config.toml: apps/herdr/config.toml
     ~/.config/htop/htoprc: apps/htop/htoprc
     ~/.config/opencode/themes/one-dark.json: apps/opencode/themes/one-dark.json
+    ~/.config/opencode/themes/one-dark-flat.json: apps/opencode/themes/one-dark-flat.json
+    ~/.config/opencode/plugins/herdr-one-dark: apps/opencode/plugins/herdr-one-dark
     ~/.config/voxtype/config.toml: apps/voxtype/config.toml
     ~/.tmux.conf: apps/tmux/tmux.conf

@@ -1,0 +1,6 @@
+id = "herdr-one-dark"
+name = "One Dark Flat"
+version = "1.0.0"
+contract = "1.22"
+description = "One Dark Flat: Herdr one-dark palette, flat surfaces, no shadows or gradients"
+entry = "init.js"

@@ -1,25 +1,35 @@
-theme = "one-dark"
+theme = "one-dark-flat"
 
-# One Dark — aligné sur le thème `one-dark` d'OpenCode (fond #282c34,
-# panneaux #21252b, éléments #353b45, bords #393f4a, fonds de diff
-# #2c382b / #3a2d2f, numéros de ligne #9398a2).
-# Les teintes secondaires sont dérivées de ces valeurs avec les
-# algorithmes de contraste WCAG utilisés par Hunk.
-[themes.one-dark]
-label = "One Dark"
+# One Dark Flat — palette identique à la section "dark" du thème OpenCode
+# apps/opencode/themes/one-dark-flat.json (fond #282c34, surfaces plates
+# #2c313a -> #313640 -> #3e4451, bord #3e4451, texte #abb2bf, texte atténué
+# #969ca8, accent #61afef). Pas d'ombre ni de dégradé : chaque surface est
+# une couleur pleine, comme dans OpenCode.
+# Les fonds de diff gardent le vert/rouge One Dark (#98c379 / #e06c75).
+mode = "unified"
+line_numbers = true
+wrap_lines = false
+hunk_headers = true
+menu_bar = true
+agent_notes = true
+copy_decorations = false
+cursor_line = "row"
+
+[themes.one-dark-flat]
+label = "One Dark Flat"
 base = "one-dark-pro"
 background = "#282c34"
-panel = "#21252b"
-panelAlt = "#353b45"
-border = "#393f4a"
+panel = "#2c313a"
+panelAlt = "#313640"
+border = "#3e4451"
 accent = "#61afef"
-accentMuted = "#334659"
+accentMuted = "#324456"
 text = "#abb2bf"
-muted = "#b2b5b8"
+muted = "#969ca8"
 addedBg = "#2c382b"
 removedBg = "#3a2d2f"
-movedAddedBg = "#4a423e"
-movedRemovedBg = "#4a423e"
+movedAddedBg = "#353942"
+movedRemovedBg = "#353942"
 contextBg = "#282c34"
 addedContentBg = "#3c4740"
 removedContentBg = "#583d45"
@@ -27,17 +37,23 @@ contextContentBg = "#282c34"
 addedSignColor = "#98c379"
 removedSignColor = "#e06c75"
 lineNumberBg = "#282c34"
-lineNumberFg = "#9398a2"
-selectedHunk = "#524841"
+lineNumberFg = "#969ca8"
+selectedHunk = "#3e4451"
 badgeAdded = "#98c379"
 badgeRemoved = "#eb9fa5"
-badgeNeutral = "#b2b5b8"
+badgeNeutral = "#969ca8"
 fileNew = "#98c379"
 fileDeleted = "#eb9fa5"
 fileRenamed = "#d19a66"
 fileModified = "#d19a66"
 fileUntracked = "#98c379"
 noteBorder = "#d19a66"
-noteBackground = "#21252b"
-noteTitleBackground = "#21252b"
+noteBackground = "#2c313a"
+noteTitleBackground = "#2c313a"
 noteTitleText = "#abb2bf"
+
+# Commentaires et ponctuation alignés sur syntax-comment (#737a87) et
+# syntax-punctuation (#969ca8) d'OpenCode, seuls écarts avec One Dark Pro.
+[themes.one-dark-flat.syntax_scopes]
+"comment" = "#737a87"
+"punctuation.definition.comment" = "#737a87"
