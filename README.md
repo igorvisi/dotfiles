@@ -47,6 +47,10 @@ Configure according to you
 make install
 ```
 
+On Arch Linux, an installed package that provides `nodejs`, such as a Node.js
+LTS package, is kept. The installer requests `nodejs` only if no installed
+package already satisfies that dependency.
+
 ### Link without overwriting existing configurations
 
 `make link` creates missing links and leaves existing files, directories, and

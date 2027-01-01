@@ -25,9 +25,27 @@ install_if_approved() {
 
 install_pacman_category() {
     local category=$1
+    local package missing_dependency query_status
     local packages=()
 
-    mapfile -t packages < <(manifest_packages arch "$category")
+    while IFS= read -r package; do
+        if [[ "$package" == nodejs ]]; then
+            # Node.js LTS packages provide nodejs but conflict with the package of that name.
+            if missing_dependency=$(pacman -T nodejs); then
+                printf '%s\n' 'Keeping the installed package that provides Node.js.'
+                continue
+            else
+                query_status=$?
+                # Pacman reports an unsatisfied dependency by name and exits with 127.
+                if [[ "$query_status" -ne 127 || "$missing_dependency" != nodejs ]]; then
+                    printf '%s\n' 'Could not check the installed Node.js provider; stopping.' >&2
+                    return "$query_status"
+                fi
+            fi
+        fi
+        packages+=("$package")
+    done < <(manifest_packages arch "$category")
+
     if ((${#packages[@]})); then
         sudo pacman -S --needed --noconfirm "${packages[@]}"
     fi
