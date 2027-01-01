@@ -47,6 +47,29 @@ Configure according to you
 make install
 ```
 
+### Link without overwriting existing configurations
+
+`make link` creates missing links and leaves existing files, directories, and
+symlinks unchanged. If a path conflicts, Dotbot reports it and exits with a
+nonzero status. Other nonconflicting links in the profile may still be created.
+For the minimal server profile, use `./install install.server.yaml`.
+
+To replace **just one** regular file or directory, use `--replace` with its profile:
+
+```bash
+./install --replace "$HOME/.ssh/config" install.linux.yaml
+./install --replace "$HOME/.config/nvim" install.yaml
+```
+
+Dotbot moves the original to `<destination>.dotbot-backup.<timestamp>` beside
+the new link. If a backup already exists, archive it before replacing the path
+again. Existing symlinks to other targets are not replaced. To restore a backup,
+move the new symlink aside and rename the backup to the original path.
+
+Run `make verify` after initializing the Git submodules to test linking and
+backups in temporary home directories. It does not install packages or change
+your own configuration.
+
 ## Screenshots
 
 ![Editor](screenshot-editor.png)

@@ -1,9 +1,9 @@
 - defaults:
     link:
       create: true
-      force: true
+      force: false
       relative: true
-      relink: true
+      relink: false
 
 # WSL remains CLI-only. Common links come from install.yaml, while Windows
 # application settings remain on Windows.

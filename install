@@ -8,7 +8,42 @@ DOTBOT_DIR="dotbot"
 DOTBOT_BIN="bin/dotbot"
 BASEDIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
+usage() {
+    cat <<'EOF'
+Usage: ./install [profile.yaml]
+       ./install --replace DESTINATION [profile.yaml]
+
+Existing files, directories, and symlinks are preserved by default.
+--replace applies only the selected link and first backs up a regular file or directory.
+EOF
+}
+
+replace=""
+case "${1:-}" in
+    -h|--help)
+        usage
+        exit 0
+        ;;
+    --replace)
+        if [[ $# -lt 2 || $# -gt 3 || -z "$2" ]]; then
+            usage >&2
+            exit 2
+        fi
+        replace="$2"
+        shift 2
+        ;;
+esac
+
+if [[ $# -gt 1 || "${1:-}" == -* ]]; then
+    usage >&2
+    exit 2
+fi
+
 cd "${BASEDIR}"
 git submodule update --init --recursive "${DOTBOT_DIR}"
 
-"${BASEDIR}/${DOTBOT_DIR}/${DOTBOT_BIN}" -d "${BASEDIR}" -c "${1:-$CONFIG}"
+if [[ -n "$replace" ]]; then
+    exec python3 "${BASEDIR}/script/replace-dotfile.py" "$replace" "${1:-$CONFIG}"
+fi
+
+exec "${BASEDIR}/${DOTBOT_DIR}/${DOTBOT_BIN}" -d "${BASEDIR}" -c "${1:-$CONFIG}"

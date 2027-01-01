@@ -1,9 +1,9 @@
 - defaults:
     link:
       create: true
-      force: true
+      force: false
       relative: true
-      relink: true
+      relink: false
 
 - link:
     # Coding tools

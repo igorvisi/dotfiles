@@ -1,4 +1,4 @@
-.PHONY: install link update clean
+.PHONY: install link update verify clean
 
 install:
 	@./script/install.sh
@@ -14,6 +14,10 @@ link:
 update:
 	@git pull
 	@make install
+
+verify:
+	@bash -n install
+	@PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests -v
 
 # Update LazyVim and all plugins; the config in apps/neovim is never touched
 # and exact versions stay pinned in apps/neovim/lazy-lock.json.
